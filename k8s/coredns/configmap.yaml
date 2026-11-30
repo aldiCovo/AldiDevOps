@@ -1,10 +1,15 @@
-# kubeadm's CoreDNS settings with one change: serve_stale in the cache.
+# kubeadm's CoreDNS settings with two changes: serve_stale in the cache, and prefer_udp in forward.
 #
 # Names outside the cluster go to the router, 10.10.0.1, the only resolver this network lets
 # through. It sometimes stops answering for a while, hundreds of times an hour at its worst,
 # and cloudflared and ArgoCD then fail to find Cloudflare and GitHub. With serve_stale, an
 # answer CoreDNS has seen in the last hour is given straight away while it asks again in the
 # background, so a slow router no longer breaks lookups.
+#
+# The router answers DNS over UDP only; over TCP it times out. Some answers, such as the one for
+# open.tiktokapis.com (about 1100 bytes), don't fit in a pod's 512-byte UDP reply, so the pod asks
+# again over TCP, and CoreDNS would then ask the router over TCP too and fail. prefer_udp makes
+# CoreDNS always ask the router over UDP, while still answering the pod over TCP.
 #
 # CoreDNS reloads this by itself within a minute of applying it, with no restart.
 apiVersion: v1
@@ -28,6 +33,7 @@ data:
         prometheus :9153
         forward . /etc/resolv.conf {
            max_concurrent 1000
+           prefer_udp
         }
         cache 30 {
            disable success cluster.local
