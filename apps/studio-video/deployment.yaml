@@ -24,6 +24,12 @@ spec:
       # The Service is named studio, so Kubernetes would inject STUDIO_PORT=tcp://<ip>:80,
       # which overrides the image's STUDIO_PORT=4321 and makes the app listen on NaN.
       enableServiceLinks: false
+      # The router (CoreDNS's upstream) answers plain DNS queries with more than 512 bytes for
+      # some names, such as open.tiktokapis.com, and CoreDNS drops those answers. With edns0,
+      # glibc asks with EDNS, the router's answer is accepted, and TikTok login works.
+      dnsConfig:
+        options:
+          - name: edns0
       securityContext:
         runAsUser: 1000
         runAsGroup: 1000
