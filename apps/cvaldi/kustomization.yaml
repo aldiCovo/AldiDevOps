@@ -17,4 +17,4 @@ configMapGenerator:
 # build.sh in aldiCovo/AldiApps writes newTag, the commit the image was built from.
 images:
   - name: ghcr.io/aldicovo/cvaldi
-    newTag: "f5bfd52"
+    newTag: "40b4354"
