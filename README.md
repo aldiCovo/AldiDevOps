@@ -51,3 +51,4 @@ I run the full lifecycle myself: OS patching, `kubeadm` upgrades, DNS tuning (Co
 |---|---|
 | [`apps/`](apps/) | Kubernetes manifests, one folder per application. The source code is in [`aldiCovo/AldiApps`](https://github.com/aldiCovo/AldiApps), under the same folder name. The online shop is in [`apps/ecommerce/`](apps/ecommerce/) |
 | [`k8s/`](k8s/) | Kubernetes configuration for AldiServer |
+| [`docs/prastika/`](docs/prastika/) | Architecture write-up of the online shop: microservices, order saga, ArgoCD and observability, with diagrams |
