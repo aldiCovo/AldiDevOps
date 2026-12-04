@@ -81,6 +81,14 @@ spec:
                   name: studio-session
                   key: secret
                   optional: true
+            # Google AI Studio key for the natural Gemini voices. Optional: without it the
+            # Gemini voices are hidden and only the free Edge voices are offered.
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: studio-gemini
+                  key: key
+                  optional: true
             # Cloudflare Access team, used to verify the owner's Access login (Cf-Access-Jwt-Assertion).
             - name: CF_ACCESS_TEAM
               value: proud-flower-0355
