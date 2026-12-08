@@ -12,4 +12,4 @@ resources:
 # build.sh in aldiCovo/AldiApps writes newTag, the commit the image was built from.
 images:
   - name: ghcr.io/aldicovo/studio-video
-    newTag: "439f078"
+    newTag: "db2322e"
