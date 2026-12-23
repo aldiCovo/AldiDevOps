@@ -64,6 +64,16 @@ spec:
                   name: chat-anthropic
                   key: api-key
                   optional: true
+            # search_shop_knowledge: the shop FAQ and product passages from assistant-service
+            # (AldiApps ecommerce/chat-service/docs/cr/CR-001). Off until the Secret exists.
+            - name: ASSISTANT_URL
+              value: http://assistant-service.assistant.svc:8080
+            - name: ASSISTANT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: chat-assistant-token
+                  key: token
+                  optional: true
             # Emails to customers whose admin answer stays unread, through notification-service;
             # off without the token.
             - name: NOTIFY_URL

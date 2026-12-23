@@ -1,0 +1,81 @@
+# The shop's RAG assistant (Java, Spring Boot + Spring AI). Requirements and design:
+# AldiApps ecommerce/assistant-service/SPEC.md.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: assistant-service
+  labels:
+    app: assistant-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: assistant-service
+  template:
+    metadata:
+      # Prometheus reads /metrics on this port, which no Service routes.
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9091"
+        prometheus.io/path: /metrics
+      labels:
+        app: assistant-service
+    spec:
+      # Spring finishes in-flight requests within 25 s of SIGTERM.
+      terminationGracePeriodSeconds: 35
+      containers:
+        - name: assistant-service
+          image: ghcr.io/aldicovo/assistant-service
+          ports:
+            - containerPort: 8080
+            - containerPort: 9091
+          env:
+            # The Secrets are created by hand so the keys never enter this public repo.
+            - name: GEMINI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: assistant-gemini
+                  key: api-key
+            - name: INTERNAL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: assistant-internal-token
+                  key: token
+            - name: DATABASE_URL
+              value: jdbc:postgresql://assistant-postgresql.assistant.svc:5432/assistant
+            - name: DATABASE_USER
+              value: assistant
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: assistant-database
+                  key: password
+            # Products are read from catalog-service's open routes every 15 minutes.
+            - name: CATALOG_URL
+              value: http://catalog-service.catalog.svc:8080
+          # The JVM needs a few seconds to start, and the first sync embeds every document, so
+          # readiness waits for it (SPEC FR-3) while liveness only asks if the process runs.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 3
+            failureThreshold: 40
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8080
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            periodSeconds: 20
+            failureThreshold: 3
+          # SPEC NFR-3. The heap takes 75% of the limit (-XX:MaxRAMPercentage=75).
+          resources:
+            requests:
+              cpu: 200m
+              memory: 384Mi
+            limits:
+              memory: 640Mi

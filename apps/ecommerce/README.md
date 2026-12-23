@@ -15,6 +15,8 @@ Everything for the shop, with one folder per service and per tool it uses.
 | [`web/`](web/) | The storefront at `prastika.aldiab.ai.id` | ArgoCD |
 | [`admin-service/`](admin-service/) | Lets admins in and calls the other services' internal routes for them | ArgoCD, after the Secrets in [Add the tokens for the admin pages](#add-the-tokens-for-the-admin-pages) exist |
 | [`web-admin/`](web-admin/) | The admin pages at `prastika.aldiab.ai.id/admin`, with their own login | ArgoCD |
+| [`assistant-service/`](assistant-service/) | The RAG shopping assistant (Java, Spring AI) that answers from products and the FAQ, for the chat bot | ArgoCD, after [Add assistant-service](#add-assistant-service) |
+| [`assistant-postgresql/`](assistant-postgresql/) | assistant-service's own PostgreSQL with pgvector | ArgoCD, with assistant-service |
 | [`postgresql/`](postgresql/) | Database | ArgoCD, after the `postgresql-superuser` Secret below exists |
 | [`rabbitmq/`](rabbitmq/) | Events between services | ArgoCD, after the `rabbitmq-admin` Secret below exists |
 | [`elasticsearch/`](elasticsearch/) | Search index | ArgoCD, after the `elasticsearch-admin` Secret below exists |
@@ -170,6 +172,39 @@ kubectl create secret generic admin-chat-token -n admin --from-literal=token="$T
 unset DB_PASSWORD NATS_PASSWORD TOKEN
 ```
 
+### Add assistant-service
+
+The shop's RAG assistant, with its own PostgreSQL (pgvector) in the `assistant` namespace. Its requirements and design are in AldiApps `ecommerce/assistant-service/SPEC.md`, and its dashboard is **Asisten AI** in Grafana. It uses the same Gemini key as chat-service's bot, copied into its own namespace.
+
+1. Run this once, on AldiServer. `chat-assistant-token` is the same token, for chat-service's `search_shop_knowledge` tool:
+
+   ```bash
+   kubectl create namespace assistant --dry-run=client -o yaml | kubectl apply -f -
+   DB_PASSWORD=$(openssl rand -hex 24)
+   TOKEN=$(openssl rand -hex 32)
+   GEMINI_KEY=$(kubectl get secret chat-gemini -n chat -o jsonpath='{.data.api-key}' | base64 -d)
+   kubectl create secret generic assistant-database -n assistant --from-literal=password="$DB_PASSWORD"
+   kubectl create secret generic assistant-internal-token -n assistant --from-literal=token="$TOKEN"
+   kubectl create secret generic assistant-gemini -n assistant --from-literal=api-key="$GEMINI_KEY"
+   kubectl create secret generic chat-assistant-token -n chat --from-literal=token="$TOKEN"
+   unset DB_PASSWORD TOKEN GEMINI_KEY
+   ```
+
+2. Build the first image from AldiApps with `./build.sh ecommerce/assistant-service`, which writes its tag over `pending` in `assistant-service/kustomization.yaml`. Then set the `assistant-service` package to public on GitHub, like every new image.
+3. Add `assistant-postgresql` and `assistant-service` to [`kustomization.yaml`](kustomization.yaml), after `chat-service`, in a PR. Until then ArgoCD deploys neither, so nothing pulls the `pending` tag.
+4. Check it: the Pod is ready once the first sync has embedded the catalog and the FAQ, which takes under a minute.
+
+   ```bash
+   kubectl get pods -n assistant
+   TOKEN=$(kubectl get secret assistant-internal-token -n assistant -o jsonpath='{.data.token}' | base64 -d)
+   kubectl run ask -n assistant --rm -i --restart=Never --image=curlimages/curl -- \
+     -s -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"question":"Kurir apa saja yang tersedia?"}' http://assistant-service:8080/v1/ask
+   unset TOKEN
+   ```
+
+Its index can be rebuilt at any time, so its database has no backup. To start over, delete the `vector_store` and `index_state` tables and restart the Pod.
+
 ### Photos
 
 The shop's photos live in `/var/lib/aldi/photos` on AldiServer, outside any image. web reads them through the `web-photos` volume, read-only, and admin-service writes them through `admin-photos`, a second volume on the same folder, when an admin uploads a photo. admin-service runs as uid 1000, which owns `categories/` and `products/`, so nothing needs `sudo`. If those folders are ever made again by another user, give them back with `sudo chown -R 1000:1000 /var/lib/aldi/photos/categories /var/lib/aldi/photos/products`. SELinux is permissive on AldiServer; if it's ever made enforcing, the folder needs the `container_file_t` label for admin-service to write there.
@@ -197,7 +232,7 @@ The Ingress in `web/` routes the domain, but nothing reaches it until Cloudflare
 | Loki | Keeps every container's log for 7 days in `/var/lib/aldi/loki`, and checks the log alerts. It has no login, so it has no Ingress |
 | Alloy | Runs on each node, reads its containers' logs from `/var/log/pods` and sends them to Loki labelled with `namespace`, `pod`, `container`, `app` and, for JSON lines with a `level` field, `level` in lowercase |
 
-The dashboards **Server** (including packet loss, ping time, link speed and network card errors), **Kubernetes**, **Toko** and **Log**, in the AldiServer folder, come from [`monitoring/dashboards/`](monitoring/dashboards/) and can't be changed in Grafana's pages. To change one, edit its JSON in a PR. A dashboard made in Grafana is kept in its database instead.
+The dashboards **Server** (including packet loss, ping time, link speed and network card errors), **Kubernetes**, **Toko**, **Log** and **Asisten AI**, in the AldiServer folder, come from [`monitoring/dashboards/`](monitoring/dashboards/) and can't be changed in Grafana's pages. To change one, edit its JSON in a PR. A dashboard made in Grafana is kept in its database instead.
 
 Both **Kubernetes** and **Log** have a **Grup** list above the namespaces: Toko (the shop's services and web pages), Tool toko (its databases, queues and search), Infrastruktur, CV, Saham, or Semua. The groups are written in each dashboard's JSON, so a new namespace is added there too. **Kubernetes** opens with a table of every service in the group: CPU and its request, memory and its limit, network and restarts. **Log** shows the logs of the chosen services, filtered by level and by a case-insensitive regex, with error counts per service. Logs can also be searched in Grafana's **Explore** with the Loki data source, for example `{namespace="order", level="error"}` or `{app="catalog-service"} |= "sale"`.
 
@@ -232,6 +267,9 @@ The rules are in [`monitoring/alert-rules.yml`](monitoring/alert-rules.yml), eac
 | PacketLoss, PacketLossHigh | Over 5% of pings to the router or the internet lost for 10 minutes, or over 20% for 5 |
 | NetworkInterfaceErrors | The network card keeps counting send or receive errors for 15 minutes |
 | NetworkLinkSlow | The network card's link is under 1000 Mbps for 15 minutes, usually a bad cable or switch port |
+| AssistantQuotaExhausted | Gemini refused the assistant for its free quota in the last 15 minutes. The bot falls back to its menu and the admins |
+| AssistantIndexStale, AssistantNeverIndexed | The assistant's index hasn't synced for an hour, or never since its Pod started 30 minutes ago |
+| AssistantSlowAnswers | p95 of the assistant's `POST /v1/ask` is over 6 seconds for 15 minutes |
 | ErrorLogsSpike | A namespace writes more than 5 lines with level `error` in 10 minutes, for 2 minutes. Loki checks this one, from [`monitoring/log-alert-rules.yml`](monitoring/log-alert-rules.yml), and sends it to the same Alertmanager |
 
 Firing alerts are listed in Prometheus at `/alerts`, and in Alertmanager, which also takes silences:

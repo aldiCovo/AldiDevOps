@@ -50,6 +50,7 @@ configMapGenerator:
       - dashboards/toko.json
       - dashboards/log.json
       - dashboards/saham.json
+      - dashboards/assistant.json
   - name: blackbox-config
     namespace: monitoring
     files:
