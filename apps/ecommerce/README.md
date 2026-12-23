@@ -191,7 +191,7 @@ The shop's RAG assistant, with its own PostgreSQL (pgvector) in the `assistant` 
    ```
 
 2. Build the first image from AldiApps with `./build.sh ecommerce/assistant-service`, which writes its tag over `pending` in `assistant-service/kustomization.yaml`. Then set the `assistant-service` package to public on GitHub, like every new image.
-3. Add `assistant-postgresql` and `assistant-service` to [`kustomization.yaml`](kustomization.yaml), after `chat-service`, in a PR. Until then ArgoCD deploys neither, so nothing pulls the `pending` tag.
+3. Both are listed in [`kustomization.yaml`](kustomization.yaml), so ArgoCD deploys them once the Secrets exist and the image is public.
 4. Check it: the Pod is ready once the first sync has embedded the catalog and the FAQ, which takes under a minute.
 
    ```bash
