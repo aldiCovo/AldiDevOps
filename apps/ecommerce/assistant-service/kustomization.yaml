@@ -8,8 +8,7 @@ resources:
   - service.yaml
 
 # build.sh in aldiCovo/AldiApps (and later the Jenkins pipeline) writes newTag, the commit the
-# image was built from. "pending" until the first build: until then this folder stays out of
-# ../kustomization.yaml, so nothing tries to pull it.
+# image was built from.
 images:
   - name: ghcr.io/aldicovo/assistant-service
     newTag: "a82626f"

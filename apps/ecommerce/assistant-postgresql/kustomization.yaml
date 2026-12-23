@@ -4,7 +4,8 @@ kind: Kustomization
 # assistant-service's own PostgreSQL with pgvector. Kept apart from the shop's PostgreSQL so
 # the shop's database is never touched (AldiApps ecommerce/assistant-service/SPEC.md, D-2).
 # The index can be rebuilt from the catalog and the FAQ, so it has no backup.
+# The assistant namespace is created by hand with its Secrets (../README.md), like the other
+# services', so ArgoCD can never delete it with them.
 resources:
-  - namespace.yaml
   - storage.yaml
   - statefulset.yaml

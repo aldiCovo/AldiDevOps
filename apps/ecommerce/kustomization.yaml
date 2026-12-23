@@ -17,6 +17,8 @@ resources:
   - notification-service
   - cart-service
   - chat-service
+  - assistant-postgresql
+  - assistant-service
   - web
   - admin-service
   - web-admin
