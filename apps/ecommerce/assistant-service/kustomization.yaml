@@ -11,4 +11,4 @@ resources:
 # image was built from.
 images:
   - name: ghcr.io/aldicovo/assistant-service
-    newTag: "0c32158"
+    newTag: "d505ced"
