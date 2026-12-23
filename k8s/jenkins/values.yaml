@@ -13,6 +13,12 @@ controller:
     createSecret: false
     existingSecret: jenkins-admin
   javaOpts: "-XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError"
+  # Jenkins and its plugin downloader are Java on glibc. Without EDNS, the office router's
+  # large answers (updates.jenkins.io among them) fail, so plugins never download.
+  # See AldiApps ecommerce/assistant-service/docs/bugs/BUG-001 and STANDARDS §3 DNS.
+  dnsConfig:
+    options:
+      - name: edns0
   resources:
     requests:
       cpu: 100m
