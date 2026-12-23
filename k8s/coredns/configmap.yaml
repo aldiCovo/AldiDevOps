@@ -13,6 +13,13 @@
 # minimal drops the authority and additional records the router adds, which pods never use, so
 # such answers fit in 512 bytes and pods don't need the slower TCP retry at all.
 #
+# The router also answers over UDP past 512 bytes when a query has no EDNS (598 bytes for
+# generativelanguage.googleapis.com, with 13 authority and 13 additional records), without
+# setting the truncated flag. CoreDNS reads only 512 bytes for such a query, takes it as
+# truncated and retries over TCP, which fails. Go's resolver always sends EDNS, so Go services
+# never see this; a glibc container needs "options edns0" in its Pod's dnsConfig, and musl
+# (Alpine) can't send EDNS at all. See AldiApps ecommerce/assistant-service/docs/bugs/BUG-001.
+#
 # CoreDNS reloads this by itself within a minute of applying it, with no restart.
 apiVersion: v1
 kind: ConfigMap
