@@ -23,6 +23,14 @@ spec:
     spec:
       # Spring finishes in-flight requests within 25 s of SIGTERM.
       terminationGracePeriodSeconds: 35
+      # The router answers some names (generativelanguage.googleapis.com: 598 bytes) over UDP
+      # past the 512 bytes a query without EDNS allows. CoreDNS then retries over TCP, which
+      # the router doesn't answer, and the lookup fails. With edns0, glibc asks for up to 1200
+      # bytes. Go services don't need this: Go's resolver always sends EDNS. (AldiApps
+      # ecommerce/assistant-service/docs/bugs/BUG-001)
+      dnsConfig:
+        options:
+          - name: edns0
       containers:
         - name: assistant-service
           image: ghcr.io/aldicovo/assistant-service
