@@ -15,7 +15,13 @@ Memory: the controller asks for 768Mi (limit 1280Mi). A build Pod asks for about
 
 ## Install
 
-Run on AldiServer, from a clone of this repo.
+Run on AldiServer, from a clone of this repo. [`install.sh`](install.sh) does steps 1 to 5 in one go, asking for the two tokens without showing them, and is safe to run again:
+
+```bash
+bash k8s/jenkins/install.sh
+```
+
+The same steps by hand:
 
 1. Folders for the data. Jenkins runs as uid 1000:
 
