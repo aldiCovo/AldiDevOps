@@ -1,0 +1,74 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: assistant-postgresql
+  namespace: assistant
+spec:
+  clusterIP: None
+  selector:
+    app: assistant-postgresql
+  ports:
+    - port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: assistant-postgresql
+  namespace: assistant
+  labels:
+    app: assistant-postgresql
+spec:
+  serviceName: assistant-postgresql
+  replicas: 1
+  selector:
+    matchLabels:
+      app: assistant-postgresql
+  template:
+    metadata:
+      labels:
+        app: assistant-postgresql
+    spec:
+      # Lets PostgreSQL finish its shutdown checkpoint.
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: postgresql
+          # PostgreSQL 18.7 with pgvector 1.0.0 (pg18 tag on 2026-12-23), pinned by digest.
+          image: pgvector/pgvector@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: assistant
+            - name: POSTGRES_DB
+              value: assistant
+            # The Secret is created by hand so the password never enters this public repo.
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: assistant-database
+                  key: password
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "assistant", "-h", "127.0.0.1"]
+            periodSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "assistant", "-h", "127.0.0.1"]
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 384Mi
+          volumeMounts:
+            # PostgreSQL 18 images keep their data below this folder, in a per-version subfolder.
+            - name: data
+              mountPath: /var/lib/postgresql
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: assistant-postgresql-data

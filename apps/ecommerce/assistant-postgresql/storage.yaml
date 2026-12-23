@@ -1,0 +1,32 @@
+# kubeadm has no storage provisioner, so this claim binds to a folder on AldiServer's disk.
+# Retain keeps the data if the claim is ever deleted.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: assistant-postgresql-data
+spec:
+  capacity:
+    storage: 2Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  claimRef:
+    namespace: assistant
+    name: assistant-postgresql-data
+  hostPath:
+    path: /var/lib/aldi/assistant-postgresql
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: assistant-postgresql-data
+  namespace: assistant
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ""
+  volumeName: assistant-postgresql-data
+  resources:
+    requests:
+      storage: 2Gi
