@@ -196,12 +196,14 @@ The shop's RAG assistant, with its own PostgreSQL (pgvector) in the `assistant` 
 
    ```bash
    kubectl get pods -n assistant
+   kubectl port-forward -n assistant svc/assistant-service 18080:8080 >/dev/null &
    TOKEN=$(kubectl get secret assistant-internal-token -n assistant -o jsonpath='{.data.token}' | base64 -d)
-   kubectl run ask -n assistant --rm -i --restart=Never --image=curlimages/curl -- \
-     -s -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-     -d '{"question":"Kurir apa saja yang tersedia?"}' http://assistant-service:8080/v1/ask
-   unset TOKEN
+   curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+     -d '{"question":"Kurir apa saja yang tersedia?"}' http://127.0.0.1:18080/v1/ask; echo
+   unset TOKEN; kill %1
    ```
+
+   The token stays in this shell. Passing it to `kubectl run` would put it in the Pod's spec.
 
 Its index can be rebuilt at any time, so its database has no backup. To start over, delete the `vector_store` and `index_state` tables and restart the Pod.
 
