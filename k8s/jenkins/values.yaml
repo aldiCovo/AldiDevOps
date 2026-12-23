@@ -1,0 +1,123 @@
+# Jenkins for AldiApps' pipelines, from the jenkinsci Helm chart. Installed by hand (README.md):
+#   helm upgrade --install jenkins jenkins/jenkins --namespace jenkins --version 5.15.21 -f k8s/jenkins/values.yaml
+# Everything Jenkins knows (credentials, jobs, clouds) comes from this file through
+# Configuration as Code, so a lost home folder costs only build history.
+controller:
+  image:
+    tag: "2.580.3-jdk25"
+    pullPolicy: IfNotPresent
+  # Builds run in their own Pods, never on the controller.
+  numExecutors: 0
+  jenkinsUrl: https://jenkins.aldiab.ai.id
+  admin:
+    createSecret: false
+    existingSecret: jenkins-admin
+  javaOpts: "-XX:MaxRAMPercentage=60 -XX:+ExitOnOutOfMemoryError"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 768Mi
+    limits:
+      memory: 1280Mi
+
+  # Versions checked against the update center for Jenkins 2.580.3 on 2026-12-23. The chart's
+  # four, plus Job DSL (jobs from this file), JUnit (test and eval reports) and Timestamper.
+  installPlugins:
+    - kubernetes:4568.v451eb_61b_83ea_
+    - workflow-aggregator:608.v67378e9d3db_1
+    - git:5.11.1
+    - configuration-as-code:2160.v83dd55ee0c65
+  additionalPlugins:
+    - job-dsl:3759.v91c1108cc4dd
+    - junit:1458.1460.vd53b_087eeb_2c
+    - timestamper:1042.v7996c05c9c96
+
+  # Mounted for Configuration as Code as ${<secret>-<key>}. Created by hand (README.md).
+  additionalExistingSecrets:
+    - name: jenkins-github
+      keyName: token
+
+  JCasC:
+    configScripts:
+      system: |
+        jenkins:
+          systemMessage: "AldiApps CI. Configured from AldiDevOps k8s/jenkins/values.yaml; changes made here are lost on restart."
+        unclassified:
+          timestamper:
+            allPipelines: true
+      credentials: |
+        credentials:
+          system:
+            domainCredentials:
+              - credentials:
+                  # Fine-grained token: Contents read and write on aldiCovo/AldiDevOps only.
+                  # Used to write the new image tag. GHCR has its own Secret, for Kaniko.
+                  - usernamePassword:
+                      scope: GLOBAL
+                      id: github-aldidevops
+                      username: x-access-token
+                      password: "${jenkins-github-token}"
+                      description: "Push image tags to aldiCovo/AldiDevOps"
+      jobs: |
+        jobs:
+          - script: >
+              pipelineJob('assistant-service') {
+                description('Test, eval, build and release ecommerce/assistant-service. Runs when main changes under that folder.')
+                parameters {
+                  booleanParam('FORCE', false, 'Run every stage even when ecommerce/assistant-service did not change.')
+                }
+                properties {
+                  disableConcurrentBuilds()
+                  buildDiscarder {
+                    strategy {
+                      logRotator { numToKeepStr('30'); daysToKeepStr(''); artifactNumToKeepStr('10'); artifactDaysToKeepStr('') }
+                    }
+                  }
+                  pipelineTriggers {
+                    triggers {
+                      pollSCM { scmpoll_spec('H/5 * * * *') }
+                    }
+                  }
+                }
+                definition {
+                  cpsScm {
+                    scm {
+                      git {
+                        remote { url('https://github.com/aldiCovo/AldiApps.git') }
+                        branch('*/main')
+                      }
+                    }
+                    scriptPath('ecommerce/assistant-service/Jenkinsfile')
+                    // A full checkout, so the build knows which files changed.
+                    lightweight(false)
+                  }
+                }
+              }
+
+  # The UI, through Cloudflare's tunnel and Traefik like Grafana. Cloudflare Access in front of
+  # it (README.md), then Jenkins' own login.
+  ingress:
+    enabled: true
+    ingressClassName: traefik
+    hostName: jenkins.aldiab.ai.id
+    pathType: Prefix
+    path: /
+
+persistence:
+  existingClaim: jenkins-home
+
+# Build Pods use this account; rbac.yaml lets it read the Deployment it releases.
+serviceAccountAgent:
+  create: true
+  name: jenkins-agent
+
+agent:
+  # Each pipeline describes its own Pod (the Jenkinsfile); this is only the agent container.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  # One build at a time fits AldiServer's memory.
+  containerCap: 2

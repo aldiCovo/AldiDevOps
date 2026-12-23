@@ -1,0 +1,27 @@
+# Build Pods run as jenkins-agent (created by the chart, see values.yaml). The smoke test
+# reads the Deployment it just released, to wait for ArgoCD's rollout of the new tag; it can
+# read nothing else and change nothing.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: jenkins-smoke
+  namespace: assistant
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["assistant-service"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: jenkins-smoke
+  namespace: assistant
+subjects:
+  - kind: ServiceAccount
+    name: jenkins-agent
+    namespace: jenkins
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: jenkins-smoke
