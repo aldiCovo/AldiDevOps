@@ -13,6 +13,16 @@ Everything Jenkins knows is in [`values.yaml`](values.yaml), through Configurati
 
 Memory: the controller asks for 768Mi (limit 1280Mi). A build Pod asks for about 1.9Gi (limits 4.6Gi), and lives only while a build runs.
 
+## Before
+
+AldiServer needs more inotify instances than Ubuntu's default of 128. Without them, `kubectl logs -f` fails with `failed to create fsnotify watcher: too many open files`, and so can tools inside Pods that watch files. Once per server; it survives reboots:
+
+```bash
+echo 'fs.inotify.max_user_instances=1024' | sudo tee /etc/sysctl.d/90-inotify.conf
+echo 'fs.inotify.max_user_watches=524288' | sudo tee -a /etc/sysctl.d/90-inotify.conf
+sudo sysctl --system | grep inotify
+```
+
 ## Install
 
 Run on AldiServer, from a clone of this repo. [`install.sh`](install.sh) does steps 1 to 5 in one go, asking for the two tokens without showing them, and is safe to run again:
@@ -81,9 +91,17 @@ The same steps by hand:
 
 ## First build
 
-Right after the install, polling starts build #1 at once. It fails until the `Jenkinsfile` is on AldiApps' `main`, and even after that it would skip every stage, because a first build has no changes to compare against. So once AldiApps has the `Jenkinsfile`, start the job once with **Build with Parameters → FORCE**. After that, every commit to `main` under `ecommerce/assistant-service/` builds by itself within 5 minutes.
+Right after the install, polling starts build #1 at once. It passes in seconds but skips every stage, because a first build has no changes to compare against. So once AldiApps has the `Jenkinsfile`, start the job once with **Build with Parameters → FORCE**. After that, every commit to `main` under `ecommerce/assistant-service/` builds by itself within 5 minutes.
 
 A build's eval report and the service's log are under the build's *Artifacts*. Unit tests and the eval questions are under *Tests*.
+
+## When it goes wrong
+
+| Sign | Cause | Fix |
+|---|---|---|
+| `jenkins-0` in `Init:CrashLoopBackOff`, init log `UnknownHostException: updates.jenkins.io` | The office router's large DNS answers, without EDNS (AldiApps BUG-001) | `controller.dnsConfig` with `edns0` is in `values.yaml`. After `helm upgrade`, delete `jenkins-0` so the StatefulSet makes it again |
+| Build ends `ABORTED` after `Agent was removed`; earlier `Container [...] terminated [OOMKilled]` | A build container passed its memory limit | Raise that container's limit in the `Jenkinsfile`. kaniko: 3Gi with `--compressed-caching=false` |
+| `kubectl logs -f` says `too many open files` | inotify limit | See [Before](#before) |
 
 ## Upgrade
 
