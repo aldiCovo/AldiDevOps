@@ -1,0 +1,66 @@
+# kubeadm has no storage provisioner, so these claims bind to folders on AldiServer's disk.
+# Retain keeps the data if a claim is ever deleted. Jenkins runs as uid 1000, and a hostPath
+# folder that Kubernetes creates belongs to root, so README.md has the folders made first.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: jenkins-home
+spec:
+  capacity:
+    storage: 8Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  claimRef:
+    namespace: jenkins
+    name: jenkins-home
+  hostPath:
+    path: /var/lib/aldi/jenkins
+    type: Directory
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: jenkins-home
+  namespace: jenkins
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ""
+  volumeName: jenkins-home
+  resources:
+    requests:
+      storage: 8Gi
+---
+# Maven's downloads, kept between builds so each build doesn't fetch ~200 MB again. Only a
+# cache: deleting the folder costs one slow build.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: jenkins-maven-cache
+spec:
+  capacity:
+    storage: 5Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  claimRef:
+    namespace: jenkins
+    name: jenkins-maven-cache
+  hostPath:
+    path: /var/lib/aldi/jenkins-maven
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: jenkins-maven-cache
+  namespace: jenkins
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ""
+  volumeName: jenkins-maven-cache
+  resources:
+    requests:
+      storage: 5Gi
