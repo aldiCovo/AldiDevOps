@@ -12,4 +12,4 @@ resources:
 # ../kustomization.yaml, so nothing tries to pull it.
 images:
   - name: ghcr.io/aldicovo/assistant-service
-    newTag: "pending"
+    newTag: "a82626f"
