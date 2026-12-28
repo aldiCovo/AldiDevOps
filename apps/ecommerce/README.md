@@ -229,12 +229,15 @@ The Ingress in `web/` routes the domain, but nothing reaches it until Cloudflare
 | nats-exporter | NATS connections and messages, from NATS's monitoring port 8222 |
 | postgres-exporter | Connections, commits and size of each database, logged in as the `monitoring` role |
 | blackbox-exporter | Pings the office router, 10.10.0.1, and the internet, 1.1.1.1, every 5 seconds, so the share of unanswered pings is AldiServer's packet loss. It pings without root, through the `net.ipv4.ping_group_range` sysctl |
+| Pushgateway | Keeps the scores of assistant-service's last eval, which its Jenkins build pushes, until Prometheus reads them. It has no login, so it has no Ingress. A restart forgets them until the next build |
 | Alertmanager | Sends the alerts Prometheus raises to Telegram, grouped, and again every 4 hours (24 for warnings) while they last. Its silences are forgotten when it restarts |
 | Grafana | The dashboards and logs at `https://grafana.aldiab.ai.id`, with only an `admin` login. Its users and settings are in `/var/lib/aldi/grafana` |
 | Loki | Keeps every container's log for 7 days in `/var/lib/aldi/loki`, and checks the log alerts. It has no login, so it has no Ingress |
 | Alloy | Runs on each node, reads its containers' logs from `/var/log/pods` and sends them to Loki labelled with `namespace`, `pod`, `container`, `app` and, for JSON lines with a `level` field, `level` in lowercase |
 
 The dashboards **Server** (including packet loss, ping time, link speed and network card errors), **Kubernetes**, **Toko**, **Log** and **Asisten AI**, in the AldiServer folder, come from [`monitoring/dashboards/`](monitoring/dashboards/) and can't be changed in Grafana's pages. To change one, edit its JSON in a PR. A dashboard made in Grafana is kept in its database instead.
+
+The **Eval** row in **Asisten AI** shows how assistant-service answered its fixed question set at the last build: the score per category over time, why questions failed, and the version of the Gemini models. The points come from builds only, so a flat line means nothing was built, not that nothing changed. What each reason means is in AldiApps `ecommerce/assistant-service/README.md`.
 
 Both **Kubernetes** and **Log** have a **Grup** list above the namespaces: Toko (the shop's services and web pages), Tool toko (its databases, queues and search), Infrastruktur, CV, Saham, or Semua. The groups are written in each dashboard's JSON, so a new namespace is added there too. **Kubernetes** opens with a table of every service in the group: CPU and its request, memory and its limit, network and restarts. **Log** shows the logs of the chosen services, filtered by level and by a case-insensitive regex, with error counts per service. Logs can also be searched in Grafana's **Explore** with the Loki data source, for example `{namespace="order", level="error"}` or `{app="catalog-service"} |= "sale"`.
 

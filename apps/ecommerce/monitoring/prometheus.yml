@@ -124,6 +124,13 @@ scrape_configs:
     static_configs:
       - targets: [postgres-exporter.monitoring.svc:9187]
 
+  # The scores of assistant-service's last eval, pushed by its Jenkins build. honor_labels keeps
+  # the job the build pushed under, assistant-eval, instead of this one.
+  - job_name: pushgateway
+    honor_labels: true
+    static_configs:
+      - targets: [pushgateway.monitoring.svc:9091]
+
   # Any Pod with the annotation prometheus.io/scrape: "true", read on prometheus.io/port
   # at prometheus.io/path (default /metrics). The shop's services will use this.
   - job_name: pods
