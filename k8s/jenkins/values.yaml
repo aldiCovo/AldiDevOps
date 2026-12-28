@@ -99,6 +99,38 @@ controller:
                   }
                 }
               }
+          - script: >
+              pipelineJob('assistant-eval-weekly') {
+                description('Plays the eval of ecommerce/assistant-service against the commit in production, because Gemini can change without a push. Releases nothing. Can be started by hand at any time; each run uses about 40 calls of the free Gemini quota the chat bot shares.')
+                properties {
+                  disableConcurrentBuilds()
+                  buildDiscarder {
+                    strategy {
+                      logRotator { numToKeepStr('30'); daysToKeepStr(''); artifactNumToKeepStr('30'); artifactDaysToKeepStr('') }
+                    }
+                  }
+                  pipelineTriggers {
+                    triggers {
+                      // Mondays between 03:00 and 03:15 WIB, when the shop is quiet. The alert
+                      // AssistantEvalMissing expects a run at least every 8 days.
+                      cron { spec('TZ=Asia/Jakarta\nH(0-15) 3 * * 1') }
+                    }
+                  }
+                }
+                definition {
+                  cpsScm {
+                    scm {
+                      git {
+                        remote { url('https://github.com/aldiCovo/AldiApps.git') }
+                        branch('*/main')
+                      }
+                    }
+                    scriptPath('ecommerce/assistant-service/Jenkinsfile.scheduled')
+                    // A full checkout: the run switches to the commit in production.
+                    lightweight(false)
+                  }
+                }
+              }
 
   # The UI, through Cloudflare's tunnel and Traefik like Grafana. Cloudflare Access in front of
   # it (README.md), then Jenkins' own login.

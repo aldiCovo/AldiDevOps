@@ -1,5 +1,6 @@
 # Build Pods run as jenkins-agent (created by the chart, see values.yaml). The smoke test
-# reads the Deployment it just released, to wait for ArgoCD's rollout of the new tag; it can
+# reads the Deployment it just released, to wait for ArgoCD's rollout of the new tag, and the
+# weekly eval reads which commit that is; they can
 # read nothing else and change nothing.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role

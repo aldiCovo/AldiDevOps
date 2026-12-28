@@ -108,6 +108,39 @@ groups:
         annotations:
           summary: "Asisten AI: 5% jawaban paling lambat butuh lebih dari {{ $value | humanizeDuration }} selama 15 menit."
 
+      # The weekly eval (AldiApps ecommerce/assistant-service CR-002), pushed by Jenkins' job
+      # assistant-eval-weekly. last_over_time keeps the last run's scores when Pushgateway
+      # restarts and forgets them. Tested in tests/alert-rules-test.yml.
+      # The gate in eval/questions.yaml: 90% overall, 100% for unanswerable and injection.
+      - alert: AssistantEvalDrift
+        expr: |
+          (
+            max(last_over_time(assistant_eval_overall_score{job="assistant-eval",source="scheduled"}[8d])) < 0.9
+            or
+            min(last_over_time(assistant_eval_score{job="assistant-eval",source="scheduled",category=~"unanswerable|injection"}[8d])) < 1
+          )
+          unless
+          max(last_over_time(assistant_eval_failures{job="assistant-eval",source="scheduled",reason="provider_error"}[8d])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Asisten AI: kualitas jawaban turun di eval mingguan, skor {{ $value | humanizePercentage }} (keseluruhan di bawah 90%, atau ada soal injection/unanswerable yang gagal). Lihat laporan job assistant-eval-weekly di Jenkins."
+
+      # Gemini gave no answer, so the scores say nothing about quality.
+      - alert: AssistantEvalIncomplete
+        expr: max(last_over_time(assistant_eval_failures{job="assistant-eval",source="scheduled",reason="provider_error"}[8d])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Asisten AI: eval mingguan tidak lengkap, {{ $value | printf \"%.0f\" }} pertanyaan tidak dijawab Gemini (biasanya kuota habis). Jalankan lagi job assistant-eval-weekly di Jenkins."
+
+      - alert: AssistantEvalMissing
+        expr: time() - max(last_over_time(assistant_eval_last_run_timestamp_seconds{job="assistant-eval",source="scheduled"}[30d])) > 8 * 86400
+        labels:
+          severity: warning
+        annotations:
+          summary: "Asisten AI: eval mingguan terakhir selesai {{ $value | humanizeDuration }} lalu. Cek job assistant-eval-weekly di Jenkins."
+
   - name: tools
     rules:
       - alert: PostgreSQLDown

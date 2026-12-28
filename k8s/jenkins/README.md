@@ -1,6 +1,11 @@
 # Jenkins
 
-CI for AldiApps, at `jenkins.aldiab.ai.id`. It runs pipelines in Pods of their own and writes image tags to this repo, which ArgoCD deploys. Today it has one job, `assistant-service` (AldiApps `ecommerce/assistant-service/Jenkinsfile`, SPEC §12).
+CI for AldiApps, at `jenkins.aldiab.ai.id`. It runs pipelines in Pods of their own and writes image tags to this repo, which ArgoCD deploys. It has two jobs, both from AldiApps `ecommerce/assistant-service` (SPEC §12):
+
+| Job | Runs | Does |
+|---|---|---|
+| `assistant-service` | When `main` changes under that folder | `Jenkinsfile`: test, eval, build, release, smoke test |
+| `assistant-eval-weekly` | Mondays at about 03:00 WIB, or by hand | `Jenkinsfile.scheduled`: the eval of the commit in production. It releases nothing |
 
 Everything Jenkins knows is in [`values.yaml`](values.yaml), through Configuration as Code: plugins with pinned versions, the GitHub credential, and the jobs. Changes made in Jenkins' pages are lost when it restarts. To change something, edit `values.yaml` and run the `helm upgrade` below again.
 
@@ -8,7 +13,7 @@ Everything Jenkins knows is in [`values.yaml`](values.yaml), through Configurati
 |---|---|
 | [`namespace.yaml`](namespace.yaml) | Namespace `jenkins` |
 | [`storage.yaml`](storage.yaml) | Jenkins' home (8Gi, `/var/lib/aldi/jenkins`) and Maven's cache for builds (5Gi, `/var/lib/aldi/jenkins-maven`) |
-| [`rbac.yaml`](rbac.yaml) | Lets build Pods read the `assistant-service` Deployment, for the smoke test. Nothing else |
+| [`rbac.yaml`](rbac.yaml) | Lets build Pods read the `assistant-service` Deployment, for the smoke test and to know which commit the weekly eval plays. Nothing else |
 | [`values.yaml`](values.yaml) | The `jenkins/jenkins` Helm chart 5.15.21 (Jenkins 2.580.3 LTS, JDK 25) |
 
 Memory: the controller asks for 768Mi (limit 1280Mi). A build Pod asks for about 1.9Gi (limits 4.6Gi), and lives only while a build runs.
@@ -95,12 +100,20 @@ Right after the install, polling starts build #1 at once. It passes in seconds b
 
 A build's eval report, its summary as JSON and the service's log are under the build's *Artifacts*. Unit tests and the eval questions are under *Tests*, each failure starting with its reason. The scores also go to Pushgateway (`apps/ecommerce/monitoring/exporters.yaml`), for the **Eval** row of Grafana's **Asisten AI** dashboard.
 
+## The weekly eval
+
+`assistant-eval-weekly` plays the 40 eval questions against the commit in production, in a Pod of its own with the fixture catalog, to notice when Gemini answers worse without any push. Its scores are in the **Eval** row of Grafana's **Asisten AI** dashboard, and the alerts `AssistantEvalDrift`, `AssistantEvalIncomplete` and `AssistantEvalMissing` go to Telegram ([Alerts](../../apps/ecommerce/README.md#alerts)).
+
+- **Start it by hand** with **Build Now**, for example after Google announces a model change, or after a fix: a drift alert lasts until the next run that passes. Each run uses about 40 calls of the free Gemini quota that the chat bot shares.
+- **Change the schedule** in `values.yaml` (the `cron` line), then run the `helm upgrade` of step 5. If runs come more than 8 days apart, raise `AssistantEvalMissing` in `apps/ecommerce/monitoring/alert-rules.yml` too.
+
 ## When it goes wrong
 
 | Sign | Cause | Fix |
 |---|---|---|
 | `jenkins-0` in `Init:CrashLoopBackOff`, init log `UnknownHostException: updates.jenkins.io` | The office router's large DNS answers, without EDNS (AldiApps BUG-001) | `controller.dnsConfig` with `edns0` is in `values.yaml`. After `helm upgrade`, delete `jenkins-0` so the StatefulSet makes it again |
 | Build ends `ABORTED` after `Agent was removed`; earlier `Container [...] terminated [OOMKilled]` | A build container passed its memory limit | Raise that container's limit in the `Jenkinsfile`. kaniko: 3Gi with `--compressed-caching=false` |
+| `assistant-eval-weekly` stops at `version` | The Deployment's image tag isn't a commit, or `rbac.yaml` isn't applied | `kubectl get deploy assistant-service -n assistant -o jsonpath='{..image}'` |
 | Build log says `the eval's scores didn't reach Pushgateway` | Pushgateway is down or not deployed. The release goes on | `kubectl get pods -n monitoring -l app=pushgateway`. The next build pushes again |
 | `kubectl logs -f` says `too many open files` | inotify limit | See [Before](#before) |
 

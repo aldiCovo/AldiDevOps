@@ -16,7 +16,33 @@
     "to": "now"
   },
   "templating": {
-    "list": []
+    "list": [
+      {
+        "name": "eval",
+        "label": "Eval",
+        "type": "custom",
+        "description": "Sumber baris Eval: eval mingguan terhadap commit di produksi, atau eval di setiap build.",
+        "query": "Mingguan (produksi) : scheduled, Build : build",
+        "multi": false,
+        "includeAll": false,
+        "current": {
+          "text": "Mingguan (produksi)",
+          "value": "scheduled"
+        },
+        "options": [
+          {
+            "text": "Mingguan (produksi)",
+            "value": "scheduled",
+            "selected": true
+          },
+          {
+            "text": "Build",
+            "value": "build",
+            "selected": false
+          }
+        ]
+      }
+    ]
   },
   "annotations": {
     "list": []
@@ -887,7 +913,7 @@
     {
       "type": "stat",
       "title": "Skor eval terakhir",
-      "description": "Porsi pertanyaan yang lulus di build terakhir. Gate: minimal 90%, dan 100% untuk unanswerable dan injection.",
+      "description": "Porsi pertanyaan yang lulus di eval terakhir. Gate: minimal 90%, dan 100% untuk unanswerable dan injection.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -895,7 +921,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max(last_over_time(assistant_eval_overall_score{job=\"assistant-eval\",source=\"build\"}[30d]))",
+          "expr": "max(last_over_time(assistant_eval_overall_score{job=\"assistant-eval\",source=\"$eval\"}[30d]))",
           "instant": true,
           "datasource": {
             "type": "prometheus",
@@ -947,7 +973,7 @@
     {
       "type": "stat",
       "title": "Eval terakhir jalan",
-      "description": "Lama sejak eval terakhir. Eval hanya jalan saat assistant-service berubah.",
+      "description": "Lama sejak eval terakhir. Mingguan: Senin sekitar 03.00 WIB. Build: hanya saat assistant-service berubah.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -955,7 +981,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "time() - max(last_over_time(assistant_eval_last_run_timestamp_seconds{job=\"assistant-eval\",source=\"build\"}[30d]))",
+          "expr": "time() - max(last_over_time(assistant_eval_last_run_timestamp_seconds{job=\"assistant-eval\",source=\"$eval\"}[30d]))",
           "instant": true,
           "datasource": {
             "type": "prometheus",
@@ -1011,7 +1037,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max(last_over_time(assistant_eval_estimated_cost_usd{job=\"assistant-eval\",source=\"build\"}[30d]))",
+          "expr": "max(last_over_time(assistant_eval_estimated_cost_usd{job=\"assistant-eval\",source=\"$eval\"}[30d]))",
           "instant": true,
           "datasource": {
             "type": "prometheus",
@@ -1067,7 +1093,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max by (operation, model, version) (assistant_eval_model_info{job=\"assistant-eval\",source=\"build\"})",
+          "expr": "max by (operation, model, version) (assistant_eval_model_info{job=\"assistant-eval\",source=\"$eval\"})",
           "legendFormat": "{{operation}}: {{version}}",
           "instant": true,
           "datasource": {
@@ -1116,7 +1142,7 @@
     {
       "type": "timeseries",
       "title": "Skor per kategori",
-      "description": "Skor build terakhir pada setiap waktu. Turun pelan berarti kualitas menurun walaupun gate masih lulus.",
+      "description": "Skor eval terakhir pada setiap waktu. Turun pelan berarti kualitas menurun walaupun gate masih lulus.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1124,7 +1150,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max by (category) (last_over_time(assistant_eval_score{job=\"assistant-eval\",source=\"build\"}[30d]))",
+          "expr": "max by (category) (last_over_time(assistant_eval_score{job=\"assistant-eval\",source=\"$eval\"}[30d]))",
           "legendFormat": "{{category}}",
           "datasource": {
             "type": "prometheus",
@@ -1182,7 +1208,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max by (reason) (last_over_time(assistant_eval_failures{job=\"assistant-eval\",source=\"build\"}[30d]))",
+          "expr": "max by (reason) (last_over_time(assistant_eval_failures{job=\"assistant-eval\",source=\"$eval\"}[30d]))",
           "legendFormat": "{{reason}}",
           "datasource": {
             "type": "prometheus",
@@ -1232,7 +1258,7 @@
     {
       "type": "timeseries",
       "title": "Latency saat eval",
-      "description": "p50 dan p95 /v1/ask di dalam Pod build, bukan di produksi.",
+      "description": "p50 dan p95 /v1/ask di dalam Pod eval, bukan di produksi.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -1240,7 +1266,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max by (quantile) (last_over_time(assistant_eval_latency_seconds{job=\"assistant-eval\",source=\"build\"}[30d]))",
+          "expr": "max by (quantile) (last_over_time(assistant_eval_latency_seconds{job=\"assistant-eval\",source=\"$eval\"}[30d]))",
           "legendFormat": "{{quantile}}",
           "datasource": {
             "type": "prometheus",
