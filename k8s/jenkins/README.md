@@ -93,7 +93,7 @@ The same steps by hand:
 
 Right after the install, polling starts build #1 at once. It passes in seconds but skips every stage, because a first build has no changes to compare against. So once AldiApps has the `Jenkinsfile`, start the job once with **Build with Parameters → FORCE**. After that, every commit to `main` under `ecommerce/assistant-service/` builds by itself within 5 minutes.
 
-A build's eval report and the service's log are under the build's *Artifacts*. Unit tests and the eval questions are under *Tests*.
+A build's eval report, its summary as JSON and the service's log are under the build's *Artifacts*. Unit tests and the eval questions are under *Tests*, each failure starting with its reason. The scores also go to Pushgateway (`apps/ecommerce/monitoring/exporters.yaml`), for the **Eval** row of Grafana's **Asisten AI** dashboard.
 
 ## When it goes wrong
 
@@ -101,6 +101,7 @@ A build's eval report and the service's log are under the build's *Artifacts*. U
 |---|---|---|
 | `jenkins-0` in `Init:CrashLoopBackOff`, init log `UnknownHostException: updates.jenkins.io` | The office router's large DNS answers, without EDNS (AldiApps BUG-001) | `controller.dnsConfig` with `edns0` is in `values.yaml`. After `helm upgrade`, delete `jenkins-0` so the StatefulSet makes it again |
 | Build ends `ABORTED` after `Agent was removed`; earlier `Container [...] terminated [OOMKilled]` | A build container passed its memory limit | Raise that container's limit in the `Jenkinsfile`. kaniko: 3Gi with `--compressed-caching=false` |
+| Build log says `the eval's scores didn't reach Pushgateway` | Pushgateway is down or not deployed. The release goes on | `kubectl get pods -n monitoring -l app=pushgateway`. The next build pushes again |
 | `kubectl logs -f` says `too many open files` | inotify limit | See [Before](#before) |
 
 ## Upgrade

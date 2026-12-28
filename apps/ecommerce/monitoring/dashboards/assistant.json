@@ -873,13 +873,427 @@
     },
     {
       "type": "row",
+      "title": "Eval",
+      "collapsed": false,
+      "panels": [],
+      "id": 27,
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Skor eval terakhir",
+      "description": "Porsi pertanyaan yang lulus di build terakhir. Gate: minimal 90%, dan 100% untuk unanswerable dan injection.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(last_over_time(assistant_eval_overall_score{job=\"assistant-eval\",source=\"build\"}[30d]))",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0.9
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "id": 28,
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 4,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Eval terakhir jalan",
+      "description": "Lama sejak eval terakhir. Eval hanya jalan saat assistant-service berubah.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - max(last_over_time(assistant_eval_last_run_timestamp_seconds{job=\"assistant-eval\",source=\"build\"}[30d]))",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "id": 29,
+      "gridPos": {
+        "x": 4,
+        "y": 39,
+        "w": 4,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Biaya satu eval",
+      "description": "Perkiraan dengan harga berbayar Gemini.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max(last_over_time(assistant_eval_estimated_cost_usd{job=\"assistant-eval\",source=\"build\"}[30d]))",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 4
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      },
+      "id": 30,
+      "gridPos": {
+        "x": 8,
+        "y": 39,
+        "w": 4,
+        "h": 4
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Versi model",
+      "description": "Dari metadata model di Gemini saat eval terakhir. unknown berarti metadatanya tidak terbaca.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (operation, model, version) (assistant_eval_model_info{job=\"assistant-eval\",source=\"build\"})",
+          "legendFormat": "{{operation}}: {{version}}",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "name"
+      },
+      "id": 31,
+      "gridPos": {
+        "x": 12,
+        "y": 39,
+        "w": 12,
+        "h": 4
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Skor per kategori",
+      "description": "Skor build terakhir pada setiap waktu. Turun pelan berarti kualitas menurun walaupun gate masih lulus.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (category) (last_over_time(assistant_eval_score{job=\"assistant-eval\",source=\"build\"}[30d]))",
+          "legendFormat": "{{category}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "fillOpacity": 0,
+            "lineWidth": 2,
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull",
+            "min"
+          ],
+          "sortBy": "Last *",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 32,
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Pertanyaan gagal per alasan",
+      "description": "retrieval_miss: sumbernya tidak ditemukan. generation_miss: sumbernya ada, jawabannya salah. route_miss: salah jalur. provider_error: Gemini tidak menjawab.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (reason) (last_over_time(assistant_eval_failures{job=\"assistant-eval\",source=\"build\"}[30d]))",
+          "legendFormat": "{{reason}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "fillOpacity": 0,
+            "lineWidth": 2,
+            "stacking": {
+              "mode": "none"
+            }
+          },
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "sortBy": "Last *",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 33,
+      "gridPos": {
+        "x": 12,
+        "y": 43,
+        "w": 12,
+        "h": 8
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Latency saat eval",
+      "description": "p50 dan p95 /v1/ask di dalam Pod build, bukan di produksi.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (quantile) (last_over_time(assistant_eval_latency_seconds{job=\"assistant-eval\",source=\"build\"}[30d]))",
+          "legendFormat": "{{quantile}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "fillOpacity": 10,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "none"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ],
+          "sortBy": "Last *",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "id": 34,
+      "gridPos": {
+        "x": 0,
+        "y": 51,
+        "w": 24,
+        "h": 7
+      }
+    },
+    {
+      "type": "row",
       "title": "Index",
       "collapsed": false,
       "panels": [],
       "id": 17,
       "gridPos": {
         "x": 0,
-        "y": 38,
+        "y": 58,
         "w": 24,
         "h": 1
       }
@@ -935,7 +1349,7 @@
       "id": 18,
       "gridPos": {
         "x": 0,
-        "y": 39,
+        "y": 59,
         "w": 12,
         "h": 8
       }
@@ -992,7 +1406,7 @@
       "id": 19,
       "gridPos": {
         "x": 12,
-        "y": 39,
+        "y": 59,
         "w": 12,
         "h": 8
       }
@@ -1005,7 +1419,7 @@
       "id": 20,
       "gridPos": {
         "x": 0,
-        "y": 47,
+        "y": 67,
         "w": 24,
         "h": 1
       }
@@ -1061,7 +1475,7 @@
       "id": 21,
       "gridPos": {
         "x": 0,
-        "y": 48,
+        "y": 68,
         "w": 12,
         "h": 8
       }
@@ -1126,7 +1540,7 @@
       "id": 22,
       "gridPos": {
         "x": 12,
-        "y": 48,
+        "y": 68,
         "w": 12,
         "h": 8
       }
@@ -1182,7 +1596,7 @@
       "id": 23,
       "gridPos": {
         "x": 0,
-        "y": 56,
+        "y": 76,
         "w": 12,
         "h": 8
       }
@@ -1239,7 +1653,7 @@
       "id": 24,
       "gridPos": {
         "x": 12,
-        "y": 56,
+        "y": 76,
         "w": 12,
         "h": 8
       }
@@ -1252,7 +1666,7 @@
       "id": 25,
       "gridPos": {
         "x": 0,
-        "y": 64,
+        "y": 84,
         "w": 24,
         "h": 1
       }
@@ -1263,7 +1677,7 @@
       "id": 26,
       "gridPos": {
         "x": 0,
-        "y": 65,
+        "y": 85,
         "w": 24,
         "h": 14
       },
