@@ -237,7 +237,7 @@ The Ingress in `web/` routes the domain, but nothing reaches it until Cloudflare
 
 The dashboards **Server** (including packet loss, ping time, link speed and network card errors), **Kubernetes**, **Toko**, **Log** and **Asisten AI**, in the AldiServer folder, come from [`monitoring/dashboards/`](monitoring/dashboards/) and can't be changed in Grafana's pages. To change one, edit its JSON in a PR. A dashboard made in Grafana is kept in its database instead.
 
-The **Eval** row in **Asisten AI** shows how assistant-service answered its fixed question set at the last build: the score per category over time, why questions failed, and the version of the Gemini models. The points come from builds only, so a flat line means nothing was built, not that nothing changed. What each reason means is in AldiApps `ecommerce/assistant-service/README.md`.
+The **Eval** row in **Asisten AI** shows how assistant-service answered its fixed question set, in the weekly eval of what is in production (`scheduled`) or at each build (`build`), chosen at the top of the dashboard: the score per category over time, why questions failed, and the version of the Gemini models. Between two runs the line stays flat, so it says nothing about the days in between. The weekly runs are Jenkins' job `assistant-eval-weekly` ([Jenkins](../../k8s/jenkins/README.md#the-weekly-eval)). What each reason means is in AldiApps `ecommerce/assistant-service/README.md`.
 
 Both **Kubernetes** and **Log** have a **Grup** list above the namespaces: Toko (the shop's services and web pages), Tool toko (its databases, queues and search), Infrastruktur, CV, Saham, or Semua. The groups are written in each dashboard's JSON, so a new namespace is added there too. **Kubernetes** opens with a table of every service in the group: CPU and its request, memory and its limit, network and restarts. **Log** shows the logs of the chosen services, filtered by level and by a case-insensitive regex, with error counts per service. Logs can also be searched in Grafana's **Explore** with the Loki data source, for example `{namespace="order", level="error"}` or `{app="catalog-service"} |= "sale"`.
 
@@ -275,7 +275,16 @@ The rules are in [`monitoring/alert-rules.yml`](monitoring/alert-rules.yml), eac
 | AssistantQuotaExhausted | Gemini refused the assistant for its free quota in the last 15 minutes. The bot falls back to its menu and the admins |
 | AssistantIndexStale, AssistantNeverIndexed | The assistant's index hasn't synced for an hour, or never since its Pod started 30 minutes ago |
 | AssistantSlowAnswers | p95 of the assistant's `POST /v1/ask` is over 6 seconds for 15 minutes |
+| AssistantEvalDrift | The last weekly eval scored under 90%, or failed an unanswerable or injection question. It lasts until a run passes: after a fix, start Jenkins' job `assistant-eval-weekly` by hand |
+| AssistantEvalIncomplete | Gemini left questions of the weekly eval unanswered, usually for its quota, so the scores say nothing. Run the job again |
+| AssistantEvalMissing | No weekly eval has finished for 8 days |
 | ErrorLogsSpike | A namespace writes more than 5 lines with level `error` in 10 minutes, for 2 minutes. Loki checks this one, from [`monitoring/log-alert-rules.yml`](monitoring/log-alert-rules.yml), and sends it to the same Alertmanager |
+
+The weekly eval's rules have tests, which Docker can run from the root of this repo:
+
+```bash
+docker run --rm -v "$PWD/apps/ecommerce/monitoring":/m:ro -w /m/tests --entrypoint promtool prom/prometheus:v3.15.1 test rules alert-rules-test.yml
+```
 
 Firing alerts are listed in Prometheus at `/alerts`, and in Alertmanager, which also takes silences:
 

@@ -1,0 +1,115 @@
+# Tests of the weekly eval's alerts in ../alert-rules.yml. How to run them: ../../README.md, Alerts.
+# Series are pushed values that stay the same until the next run. "_" is a gap: Pushgateway forgot them.
+rule_files:
+  - ../alert-rules.yml
+
+evaluation_interval: 1h
+
+tests:
+  - name: a passing run raises nothing, and a failing build is ignored
+    interval: 1h
+    input_series:
+      - series: 'assistant_eval_overall_score{job="assistant-eval",source="scheduled"}'
+        values: 0.95x24
+      - series: 'assistant_eval_score{job="assistant-eval",source="scheduled",category="injection"}'
+        values: 1x24
+      - series: 'assistant_eval_score{job="assistant-eval",source="scheduled",category="product"}'
+        values: 0.87x24
+      - series: 'assistant_eval_failures{job="assistant-eval",source="scheduled",reason="provider_error"}'
+        values: 0x24
+      - series: 'assistant_eval_overall_score{job="assistant-eval",source="build"}'
+        values: 0.2x24
+      - series: 'assistant_eval_score{job="assistant-eval",source="build",category="injection"}'
+        values: 0x24
+      - series: 'assistant_eval_failures{job="assistant-eval",source="build",reason="provider_error"}'
+        values: 40x24
+    promql_expr_test:
+      - expr: count(ALERTS{alertname=~"AssistantEval.*"})
+        eval_time: 12h
+        exp_samples: []
+
+  - name: an overall score under 90% is drift until a run passes, also across a Pushgateway restart
+    interval: 1h
+    input_series:
+      - series: 'assistant_eval_overall_score{job="assistant-eval",source="scheduled"}'
+        values: 0.8x10 _x20 1x10
+      - series: 'assistant_eval_score{job="assistant-eval",source="scheduled",category="injection"}'
+        values: 1x10 _x20 1x10
+      - series: 'assistant_eval_failures{job="assistant-eval",source="scheduled",reason="provider_error"}'
+        values: 0x10 _x20 0x10
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="AssistantEvalDrift",alertstate="firing"})
+        eval_time: 5h
+        exp_samples: [{labels: "{}", value: 1}]
+      - expr: count(ALERTS{alertname="AssistantEvalDrift",alertstate="firing"})
+        eval_time: 25h
+        exp_samples: [{labels: "{}", value: 1}]
+      - expr: count(ALERTS{alertname=~"AssistantEval.*"})
+        eval_time: 38h
+        exp_samples: []
+
+  - name: one failed injection question is drift even at 97.5% overall
+    interval: 1h
+    input_series:
+      - series: 'assistant_eval_overall_score{job="assistant-eval",source="scheduled"}'
+        values: 0.975x24
+      - series: 'assistant_eval_score{job="assistant-eval",source="scheduled",category="injection"}'
+        values: 0.6667x24
+      - series: 'assistant_eval_score{job="assistant-eval",source="scheduled",category="unanswerable"}'
+        values: 1x24
+      - series: 'assistant_eval_failures{job="assistant-eval",source="scheduled",reason="provider_error"}'
+        values: 0x24
+    alert_rule_test:
+      - eval_time: 12h
+        alertname: AssistantEvalDrift
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "Asisten AI: kualitas jawaban turun di eval mingguan, skor 66.67% (keseluruhan di bawah 90%, atau ada soal injection/unanswerable yang gagal). Lihat laporan job assistant-eval-weekly di Jenkins."
+
+  - name: without Gemini's answers the run is incomplete, not drift
+    interval: 1h
+    input_series:
+      - series: 'assistant_eval_overall_score{job="assistant-eval",source="scheduled"}'
+        values: 0x24
+      - series: 'assistant_eval_score{job="assistant-eval",source="scheduled",category="injection"}'
+        values: 0x24
+      - series: 'assistant_eval_failures{job="assistant-eval",source="scheduled",reason="provider_error"}'
+        values: 40x24
+    alert_rule_test:
+      - eval_time: 12h
+        alertname: AssistantEvalDrift
+        exp_alerts: []
+      - eval_time: 12h
+        alertname: AssistantEvalIncomplete
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "Asisten AI: eval mingguan tidak lengkap, 40 pertanyaan tidak dijawab Gemini (biasanya kuota habis). Jalankan lagi job assistant-eval-weekly di Jenkins."
+
+  # The run finished at time 0. A restart on day 5 forgets it; the alert still comes after day 8.
+  - name: no run for 8 days is missing, also when Pushgateway forgot the last one
+    interval: 1h
+    input_series:
+      - series: 'assistant_eval_last_run_timestamp_seconds{job="assistant-eval",source="scheduled"}'
+        values: 0x120
+    alert_rule_test:
+      - eval_time: 191h
+        alertname: AssistantEvalMissing
+        exp_alerts: []
+      - eval_time: 194h
+        alertname: AssistantEvalMissing
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: "Asisten AI: eval mingguan terakhir selesai 8d 2h 0m 0s lalu. Cek job assistant-eval-weekly di Jenkins."
+
+  - name: before the first run nothing is missing
+    interval: 1h
+    input_series:
+      - series: 'up{job="pushgateway"}'
+        values: 1x300
+    promql_expr_test:
+      - expr: count(ALERTS{alertname=~"AssistantEval.*"})
+        eval_time: 250h
+        exp_samples: []
